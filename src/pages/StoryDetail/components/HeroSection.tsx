@@ -22,6 +22,7 @@ import {
 } from "../constants/status";
 import { haptic } from "../utils/helpers";
 import { pushHistory } from "../hooks/useStoryHistory";
+import { ComicDateDialog } from "./ComicDateDialog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -247,7 +248,6 @@ export function HeroSection({
   const [altTitleDialogOpen, setAltTitleDialogOpen] = useState(false);
   const [copiedToast, setCopiedToast] = useState(false);
   const [comicDateDialogOpen, setComicDateDialogOpen] = useState(false);
-  const comicDateInputRef = useRef<HTMLInputElement>(null);
 
   const handleHeaderEnter = () => {
     if (isMobile) return;
@@ -747,26 +747,11 @@ export function HeroSection({
                     <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground" />
                   </button>
                   <Button size="sm" type="submit" className="h-6 sm:h-7 shrink-0 px-2 sm:px-3 text-[10px] sm:text-xs">Save</Button>
-                </form><Dialog open={comicDateDialogOpen} onOpenChange={(open) => {
-                  setComicDateDialogOpen(open);
-                  if (open) setTimeout(() => { comicDateInputRef.current?.showPicker?.(); }, 100);
-                }}>
-                  <DialogContent className="w-[92vw] max-w-2xl mx-auto rounded-2xl p-6">
-                    <DialogHeader>
-                      <DialogTitle className="text-lg">Last Comic Update</DialogTitle>
-                      <p className="text-sm text-muted-foreground">When did the comic itself last update?</p>
-                    </DialogHeader>
-                    <Input
-                      ref={comicDateInputRef}
-                      type="date"
-                      value={story.lastComicUpdateAt ? story.lastComicUpdateAt.slice(0, 10) : format(new Date(), "yyyy-MM-dd")}
-                      onChange={e => updateStory(story.id, { lastComicUpdateAt: e.target.value })}
-                      onClick={() => comicDateInputRef.current?.showPicker?.()}
-                      className="bg-card cursor-pointer h-12 text-base mt-2"
-                    />
-                    <Button onClick={() => setComicDateDialogOpen(false)} className="w-full mt-4 h-11 text-base">Done</Button>
-                  </DialogContent>
-                </Dialog></>
+                </form><ComicDateDialog
+                  open={comicDateDialogOpen}
+                  onOpenChange={setComicDateDialogOpen}
+                  onSave={date => updateStory(story.id, { lastComicUpdateAt: date })}
+                /></>
               ) : (
                 <div className="flex items-center gap-2 w-full justify-between">
                   <span className="font-semibold text-xs sm:text-sm text-foreground"><span className="sm:hidden">Ch.</span><span className="hidden sm:inline">Chapter</span> {story.currentChapter}</span>

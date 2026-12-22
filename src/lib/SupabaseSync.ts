@@ -30,6 +30,8 @@ export const syncAPI = {
             updated_at: new Date().toISOString()
           }, { onConflict: 'user_id,id' });
 
+        if (error) console.error('push gagal:', dexieStory.title, error.code, error.message);
+
         if (!error) {
           await dexieAPI.setSynced([dexieStory.id], dexieStory.version);
         }
@@ -78,7 +80,8 @@ export const syncAPI = {
     // Ambil semua ID lokal, hapus yg ga ada di cloud
     const localIds = await dexieAPI.getAllIds?.() ?? [];
     const cloudIds = new Set(data.map(r => r.id));
-    const toDelete = localIds.filter((id: string) => !cloudIds.has(id));
+    const unsyncedIds = new Set((await dexieAPI.getUnsynced()).map(s => s.id));
+    const toDelete = localIds.filter((id: string) => !cloudIds.has(id) && !unsyncedIds.has(id));
     if (toDelete.length > 0) {
       await Promise.all(toDelete.map((id: string) => dexieAPI.deleteStory?.(id)));
     }
