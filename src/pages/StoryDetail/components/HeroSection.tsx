@@ -367,7 +367,9 @@ export function HeroSection({
       >
         {story.headerUrl ? (
           <img 
-            src={`${story.headerUrl}?width=1920&quality=100`} 
+            src={story.headerUrl.includes("?") 
+              ? `${story.headerUrl}&width=1920&quality=100` 
+              : `${story.headerUrl}?width=1920&quality=100`}
             alt="" 
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" 
           />
