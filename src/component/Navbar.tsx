@@ -13,7 +13,7 @@ import { ThemePicker } from "@/component/ThemePicker";
 import { NewListDialogTrigger } from "@/component/NewListDialogTrigger";
 import { useAuth } from "@/component/Auth";
 import { dexieAPI } from "@/lib/DexieDB";
-import { createId } from "@/lib/types";
+import { createId, canonicalTags, tagKey, getGlobalTags } from "@/lib/types";
 import { VaultDialog } from "@/component/VaultDialog";
 import QRCode from "qrcode";
 

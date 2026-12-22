@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { Story, createId, createStory, saveGlobalTag } from "./types";
+import { Story, createId, createStory, saveGlobalTag, canonicalTag, tagKey } from "./types";
 import { dexieAPI } from "./DexieDB";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -339,9 +339,18 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
     async (storyId: string, tag: string) => {
       const story = stories.find((s) => s.id === storyId);
       if (!story) return;
-      const tags = Array.from(new Set([...(story.tags || []), tag]));
+
+      // FIX: canonical + unique by tagKey (case-insensitive)
+      const canonical = canonicalTag(tag);
+      if (!canonical) return;
+
+      const existing = story.tags || [];
+      const existingKeys = new Set(existing.map(tagKey));
+      if (existingKeys.has(tagKey(canonical))) return;
+
+      const tags = [...existing, canonical];
       await applyUpdate(storyId, { tags });
-      try { saveGlobalTag(tag); } catch {}
+      try { saveGlobalTag(canonical); } catch {}
     },
     [stories, applyUpdate]
   );
@@ -350,8 +359,11 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
     async (storyId: string, tag: string) => {
       const story = stories.find((s) => s.id === storyId);
       if (!story) return;
+
+      // FIX: remove by tagKey (case-insensitive) — tag lama bisa mixed case
+      const key = tagKey(tag);
       await applyUpdate(storyId, {
-        tags: (story.tags || []).filter((t) => t !== tag),
+        tags: (story.tags || []).filter((t) => tagKey(t) !== key),
       });
     },
     [stories, applyUpdate]

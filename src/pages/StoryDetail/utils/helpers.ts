@@ -5,7 +5,12 @@ export const lsGet = <T,>(key: string, fb: T): T => {
 export const lsSet = (key: string, v: unknown) =>
   localStorage.setItem(key, JSON.stringify(v));
 
-export const normalizeTag = (t: string) => t.trim().toUpperCase();
+// Tag normalization — delegasi ke canonicalTag dari lib/types
+// Simpan = Title Case canonical. Compare = tagKey (lowercase).
+import { canonicalTag, tagKey } from "@/lib/types";
+
+export const normalizeTag = (t: string) => canonicalTag(t);
+export const compareTag = (a: string, b: string) => tagKey(a) === tagKey(b);
 
 export const haptic = (style: "light" | "medium" | "heavy" = "light") => {
   if (typeof window !== "undefined" && "vibrate" in navigator) {

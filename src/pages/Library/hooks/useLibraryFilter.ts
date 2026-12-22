@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Filters } from "@/component/Navbar";
+import { tagKey } from "@/lib/types";
 
 type ItemState = "include" | "exclude";
 
@@ -14,6 +15,21 @@ function applyAdvFilter(dict: Record<string, ItemState>, val: string | string[])
   if (exc.length) {
     if (isArr) { if (exc.some(e => (val as string[]).includes(e))) return false; }
     else { if (exc.includes(val as string)) return false; }
+  }
+  return true;
+}
+
+/** Tag comparison — case-insensitive pakai tagKey */
+function applyTagFilter(dict: Record<string, ItemState>, storyTags: string[]) {
+  const inc = Object.entries(dict).filter(([, v]) => v === "include").map(([k]) => tagKey(k));
+  const exc = Object.entries(dict).filter(([, v]) => v === "exclude").map(([k]) => tagKey(k));
+  const storyKeys = new Set((storyTags || []).map(tagKey));
+
+  if (inc.length) {
+    if (!inc.every(i => storyKeys.has(i))) return false;
+  }
+  if (exc.length) {
+    if (exc.some(e => storyKeys.has(e))) return false;
   }
   return true;
 }
@@ -35,7 +51,7 @@ export function useLibraryFilter({
       const q = search.toLowerCase();
       const matchSearch = s.title.toLowerCase().includes(q) || s.author?.toLowerCase().includes(q);
       const matchStatus = Object.keys(advFilters.status).length === 0 || applyAdvFilter(advFilters.status, s.status ?? "");
-      const matchTag = Object.keys(advFilters.tags).length === 0 || applyAdvFilter(advFilters.tags, s.tags ?? []);
+      const matchTag = Object.keys(advFilters.tags).length === 0 || applyTagFilter(advFilters.tags, s.tags ?? []);
       const matchRating = advFilters.rating === 0 || s.rating === advFilters.rating;
       return matchSearch && matchStatus && matchTag && matchRating;
     });

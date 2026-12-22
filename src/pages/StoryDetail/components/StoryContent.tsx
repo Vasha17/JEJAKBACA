@@ -14,7 +14,7 @@ import {
 } from "@/component/ui/dialog";
 
 import { REL_LABELS, REL_COLORS } from "../constants/status";
-import { normalizeTag } from "../utils/helpers";
+import { canonicalTag, canonicalTags, tagKey, saveGlobalTags } from "@/lib/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -73,17 +73,18 @@ export function StoryContent({
   genreExpanded, setGenreExpanded, setGenrePickerOpen,
   newTag, setNewTag, tagMode, setTagMode,
   suggestedTags, setSuggestedTags, suggestedLoading,
-  tagRefresh, 
+  tagRefresh,
   existingTagSearch, setExistingTagSearch, duplicateTagWarning,
   availableGlobalTags, storyTagsNorm,
   setDeleteBookmarkId,
-  updateStory, addTagToStory, removeTagFromStory, 
+  updateStory, addTagToStory, removeTagFromStory,
   handleAddTag, handleSuggestTags, handleDeleteExistingTag,
   lsGet, lsSet,
   navigate,
 }: StoryContentProps) {
+  // FIX: canonical tag di URL — Library/index.tsx juga canonicalTags() dari URL
   const handleTagClick = (tag: string) => {
-    navigate(`/?tags=${encodeURIComponent(normalizeTag(tag))}`);
+    navigate(`/?tags=${encodeURIComponent(canonicalTag(tag))}`);
   };
 
   const [bookmarkAsc, setBookmarkAsc] = useState(true);
@@ -246,7 +247,7 @@ export function StoryContent({
         {/* Tag mode content */}
         <div className="w-full" key={tagRefresh}>
           {tagMode === "manual" && (
-            <form onSubmit={e => { e.preventDefault(); handleAddTag(); }} className="inline-flex">
+            <form onSubmit={e => { e.preventDefault(); handleAddTag(); }} className="inline-flex flex-col">
               <Input value={newTag} onChange={e => setNewTag(e.target.value)} placeholder="+ add tag" className="h-8 w-32 text-xs bg-secondary rounded-full px-3 border-border" />
               {duplicateTagWarning && <p className="text-[10px] text-amber-400 mt-1">Tag already added.</p>}
             </form>
@@ -260,10 +261,16 @@ export function StoryContent({
                   {availableGlobalTags
                     .filter((t: string) => t.toLowerCase().includes(existingTagSearch.toLowerCase()))
                     .map((t: string) => {
-                      const alreadyAdded = storyTagsNorm.includes(normalizeTag(t));
+                      // FIX: compare pakai tagKey (lowercase), bukan normalizeTag (uppercase)
+                      const alreadyAdded = storyTagsNorm.includes(tagKey(t));
                       return (
                         <span key={t} className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs transition-colors ${alreadyAdded ? "bg-primary/10 text-primary border-primary/20 opacity-60" : "bg-secondary text-secondary-foreground border-border"}`}>
-                          <button disabled={alreadyAdded} onClick={() => addTagToStory(story.id, normalizeTag(t))} className={alreadyAdded ? "cursor-default" : "hover:text-primary"}>
+                          <button
+                            disabled={alreadyAdded}
+                            // FIX: canonical sebelum add
+                            onClick={() => addTagToStory(story.id, canonicalTag(t))}
+                            className={alreadyAdded ? "cursor-default" : "hover:text-primary"}
+                          >
                             {alreadyAdded ? "✓" : "+"} {t}
                           </button>
                           <button onClick={() => handleDeleteExistingTag(t)} className="opacity-50 hover:opacity-100 hover:text-destructive transition-colors">×</button>
@@ -296,13 +303,15 @@ export function StoryContent({
                 <div className="flex gap-2">
                   <button
                     onClick={() => {
-                      const normTags = suggestedTags.map(t => normalizeTag(t));
-                      const updatedTags = Array.from(new Set([...(story.tags || []), ...normTags]));
-                      updateStory(story.id, { tags: updatedTags });
-                      normTags.forEach(t => {
-                        const existing: string[] = lsGet("jejakbaca_global_tags", []);
-                        if (!existing.includes(t)) lsSet("jejakbaca_global_tags", [...existing, t]);
-                      });
+                      // FIX: canonical all suggested + save global + merge ke story
+                      const clean = canonicalTags(suggestedTags);
+                      const existingKeys = new Set((story.tags || []).map(tagKey));
+                      const toAdd = clean.filter(t => !existingKeys.has(tagKey(t)));
+                      if (toAdd.length > 0) {
+                        const updatedTags = [...(story.tags || []), ...toAdd];
+                        updateStory(story.id, { tags: updatedTags });
+                        saveGlobalTags(toAdd);
+                      }
                       setSuggestedTags(() => []);
                       setTagMode("manual");
                     }}

@@ -52,7 +52,7 @@ export interface HistoryEntry {
 }
 
 export interface Story {
-  lastComicUpdateAt: undefined;
+  lastComicUpdateAt?: string;
   orderIndex?: number;
   totalChapters?: any;
   type?: any;
@@ -107,35 +107,96 @@ export function createId(): string {
 
 export const DEFAULT_LISTS: string[] = [];
 
+export function tagKey(tag: string): string {
+  return tag.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function titleCaseTag(tag: string): string {
+  return tag
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+const CANONICAL_ALIASES: Record<string, string> = {
+
+  "orphan": "Orphan",
+  "orphans": "Orphan",
+  "orphan protagonist": "Orphan Protagonist",
+  "orphan protagonists": "Orphan Protagonist",
+  "orphaned protagonist": "Orphan Protagonist",      // ← TAMBAH
+  "orphaned protagonists": "Orphan Protagonist",     // ← TAMBAH
+  "orphan child": "Orphan Protagonist",
+  "orphan children": "Orphan Protagonist",
+
+
+  "villainess": "Villainess",
+  "villainesses": "Villainess",
+  "female lead": "Female Lead",
+  "fl": "Female Lead",
+  "male lead": "Male Lead",
+  "ml": "Male Lead",
+};
+
+export function canonicalTag(tag: string): string {
+  const key = tagKey(tag);
+  if (!key) return "";
+  if (CANONICAL_ALIASES[key]) return CANONICAL_ALIASES[key];
+  return titleCaseTag(key);
+}
+
+export function canonicalTags(tags: string[]): string[] {
+  const map = new Map<string, string>();
+  for (const t of tags || []) {
+    const c = canonicalTag(t);
+    if (!c) continue;
+    map.set(tagKey(c), c);
+  }
+  return [...map.values()].sort((a, b) => a.localeCompare(b));
+}
+
 // Global tags persist across stories
 const GLOBAL_TAGS_KEY = "jejakbaca_global_tags";
+
+import { pushGlobalTags } from "./globalTagsSync";
 
 export function getGlobalTags(): string[] {
   try {
     const data = localStorage.getItem(GLOBAL_TAGS_KEY);
-    return data ? JSON.parse(data) : [];
+    const arr = data ? JSON.parse(data) : [];
+    return Array.isArray(arr) ? canonicalTags(arr) : [];
   } catch {
     return [];
   }
 }
 
-import { pushGlobalTags } from "./globalTagsSync";
-
 export function saveGlobalTag(tag: string) {
+  const canonical = canonicalTag(tag);
+  if (!canonical) return;
   const tags = getGlobalTags();
-  if (!tags.includes(tag)) {
-    const sorted = [...tags, tag].sort((a, b) => a.localeCompare(b));
+  if (!tags.some(t => tagKey(t) === tagKey(canonical))) {
+    const sorted = canonicalTags([...tags, canonical]);
     localStorage.setItem(GLOBAL_TAGS_KEY, JSON.stringify(sorted));
     pushGlobalTags(sorted);
   }
+}
+
+/** Merge banyak tag sekaligus (dipakai setelah Generate Tags) */
+export function saveGlobalTags(tags: string[]) {
+  const clean = canonicalTags(tags);
+  if (clean.length === 0) return;
+  const merged = canonicalTags([...getGlobalTags(), ...clean]);
+  localStorage.setItem(GLOBAL_TAGS_KEY, JSON.stringify(merged));
+  pushGlobalTags(merged);
 }
 
 // Remove a single global tag (case-insensitive)
 export function removeGlobalTag(tag: string) {
   try {
     const existing = getGlobalTags();
-    const norm = (t: string) => t.trim().toUpperCase();
-    const filtered = existing.filter(t => norm(t) !== norm(tag));
+    const key = tagKey(tag);
+    const filtered = existing.filter(t => tagKey(t) !== key);
 
     localStorage.setItem(GLOBAL_TAGS_KEY, JSON.stringify(filtered));
     pushGlobalTags(filtered);
@@ -147,12 +208,10 @@ export function removeGlobalTag(tag: string) {
 // Remove multiple global tags at once (case-insensitive)
 export function removeGlobalTags(tagsToRemove: string[]) {
   try {
-    const removeSet = new Set(
-      tagsToRemove.map(t => t.trim().toUpperCase())
-    );
+    const removeSet = new Set(tagsToRemove.map(t => tagKey(t)));
 
     const filtered = getGlobalTags().filter(
-      t => !removeSet.has(t.trim().toUpperCase())
+      t => !removeSet.has(tagKey(t))
     );
 
     localStorage.setItem(GLOBAL_TAGS_KEY, JSON.stringify(filtered));

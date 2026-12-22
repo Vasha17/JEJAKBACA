@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
 import { useStories } from "@/lib/StoryContext";
-import { StoryStatus, createId, getGlobalTags } from "@/lib/types";
+import { StoryStatus, createId, getGlobalTags, canonicalTag, canonicalTags, saveGlobalTags, tagKey, removeGlobalTag } from "@/lib/types";
 import { Button } from "@/component/ui/button";
 import { Input } from "@/component/ui/input";
 import {
@@ -364,10 +364,11 @@ export default function StoryDetailPage() {
   }
 
   // ── Derived values ────────────────────────────────────────────────────────
+  // FIX: tag comparison pakai tagKey (lowercase), bukan normalizeTag (uppercase)
   const globalTags          = getGlobalTags();
   const storyTagsSafe       = story?.tags || [];
-  const storyTagsNorm       = storyTagsSafe.map(normalizeTag);
-  const availableGlobalTags = globalTags.filter((t: string) => !storyTagsNorm.includes(normalizeTag(t)));
+  const storyTagsNorm       = storyTagsSafe.map(tagKey);
+  const availableGlobalTags = globalTags.filter((t: string) => !storyTagsNorm.includes(tagKey(t)));
   const inlineRelations     = loadRelations(story.id);
   const synopsisParagraphs  = story.synopsis ? story.synopsis.split("\n").filter((p: string) => p.trim()) : [];
   const hasMoreSynopsis     = synopsisParagraphs.length > 1 || (synopsisParagraphs[0]?.length > 200);
@@ -406,6 +407,7 @@ export default function StoryDetailPage() {
     return `${whereToRead} ${sourceNames}`.includes("atsumaru");
   };
 
+  // FIX: canonical + save global + filter pakai tagKey
   const handleSuggestTags = async () => {
     if (!story.title) return;
     setSuggestedLoading(true);
@@ -421,29 +423,36 @@ export default function StoryDetailPage() {
         },
       });
       if (error) throw error;
-      if (Array.isArray(data.tags))
-        setSuggestedTags(data.tags.filter((t: string) => !storyTagsNorm.includes(normalizeTag(t))));
+      if (Array.isArray(data.tags)) {
+        const clean = canonicalTags(data.tags);
+        saveGlobalTags(clean);
+        setSuggestedTags(clean.filter((t: string) => !storyTagsNorm.includes(tagKey(t))));
+      }
     } catch (e) { console.error(e); }
     finally { setSuggestedLoading(false); }
   };
 
+  // FIX: canonical + save global
   const handleAddTag = () => {
-    const tag = normalizeTag(newTag);
+    const tag = canonicalTag(newTag);
     if (!tag) return;
-    if (storyTagsNorm.includes(tag)) {
+    if (storyTagsNorm.includes(tagKey(tag))) {
       setDuplicateTagWarning(true);
       setTimeout(() => setDuplicateTagWarning(false), 2000);
       return;
     }
-    addTagToStory(story.id, tag); setNewTag("");
+    addTagToStory(story.id, tag);
+    saveGlobalTags([tag]);
+    setNewTag("");
   };
 
   const handleDeleteExistingTag = (tag: string) => setDeleteTagConfirm(tag);
 
+  // FIX: remove dari story + remove dari global pool (case-insensitive via tagKey)
   const confirmDeleteExistingTag = () => {
     if (!deleteTagConfirm) return;
-    const existing: string[] = lsGet("jejakbaca_global_tags", []);
-    lsSet("jejakbaca_global_tags", existing.filter((t: string) => t !== deleteTagConfirm));
+    removeTagFromStory(story.id, deleteTagConfirm);
+    removeGlobalTag(deleteTagConfirm);
     setTagRefresh(r => r + 1);
     setDeleteTagConfirm(null);
   };

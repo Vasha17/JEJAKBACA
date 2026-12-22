@@ -12,7 +12,7 @@ import { Label } from "@/component/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/component/ui/tabs";
 import { Plus, Loader2, Sparkles, AlertTriangle, CheckCircle2, X, BookOpen } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { createId, createStory } from "@/lib/types";
+import { createId, createStory, canonicalTags, saveGlobalTags } from "@/lib/types";
 
 /* ─── Site badges config ─────────────────────────────── */
 const API_SITES = [
@@ -76,27 +76,6 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
     return haystack.includes("atsumaru");
   }
 
-  function mergeTags(existingTags: string[] = [], incomingTags: string[] = []) {
-    const seen = new Set<string>();
-    const merged: string[] = [];
-
-    for (const tag of existingTags) {
-      const normalized = tag.trim().toLowerCase();
-      if (!normalized || seen.has(normalized)) continue;
-      seen.add(normalized);
-      merged.push(tag);
-    }
-
-    for (const tag of incomingTags) {
-      const normalized = tag.trim().toLowerCase();
-      if (!normalized || seen.has(normalized)) continue;
-      seen.add(normalized);
-      merged.push(tag);
-    }
-
-    return merged;
-  }
-
   const isExperimentalPreview = autoPreview?.sourceQuality === "experimental";
 
   const duplicates = stories.filter(s => {
@@ -148,7 +127,7 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
     const sourceTags = Array.isArray(d.tags) ? d.tags : [];
     const atsSource = isAtsumaruSource(autoUrl.trim(), d.sourceName);
 
-    let tags: string[] = [];
+    let rawTags: string[] = [];
     if (sourceTags.length > 0) {
       if (atsSource) {
         const { data: tagData } = await supabase.functions.invoke("suggest-tags", {
@@ -160,7 +139,7 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
             isAtsumaruSource: true,
           },
         });
-        tags = Array.isArray(tagData?.tags) ? tagData.tags : mergeTags([], sourceTags);
+        rawTags = Array.isArray(tagData?.tags) ? tagData.tags : sourceTags;
       } else {
         const { data: tagData } = await supabase.functions.invoke("suggest-tags", {
           body: {
@@ -171,9 +150,13 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
             isAtsumaruSource: false,
           },
         });
-        tags = Array.isArray(tagData?.tags) ? tagData.tags : [];
+        rawTags = Array.isArray(tagData?.tags) ? tagData.tags : [];
       }
     }
+
+    // FIX: canonical + unique Title Case + merge ke global pool
+    const tags = canonicalTags(rawTags);
+    saveGlobalTags(tags);
 
     const storyData = createStory({
       title: d.title || "Untitled",
@@ -423,13 +406,10 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
         {triggerEl}
         {open && createPortal(
           <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-            {/* Backdrop */}
             <div
               style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.65)", backdropFilter: "blur(4px)" }}
               onClick={() => handleClose(false)}
             />
-
-            {/* Sheet */}
             <div
               className="relative flex flex-col animate-in slide-in-from-bottom duration-300"
               style={{
@@ -440,14 +420,10 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
                 boxShadow: "0 -24px 60px rgba(0,0,0,0.5)",
               }}
             >
-              {/* Drag handle */}
               <div style={{ display: "flex", justifyContent: "center", paddingTop: 12, paddingBottom: 4, flexShrink: 0 }}>
                 <div style={{ width: 40, height: 4, borderRadius: 999, background: "hsl(var(--border))" }} />
               </div>
-
-              {/* Header — matches desktop quality */}
               <div className="relative border-b border-border/50 px-5 py-4 overflow-hidden shrink-0">
-                {/* Top accent line */}
                 <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -469,8 +445,6 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
                   </button>
                 </div>
               </div>
-
-              {/* Scrollable content */}
               <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 pb-10">
                 {dialogBody}
               </div>
@@ -494,8 +468,6 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
         )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl h-[90vh] flex flex-col border-border/60 bg-card/95 backdrop-blur-xl shadow-2xl p-0 gap-0 overflow-hidden">
-
-        {/* HEADER */}
         <div className="relative border-b border-border/50 px-6 py-5 overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/40 to-transparent" />
           <DialogHeader className="space-y-2">
@@ -512,8 +484,6 @@ export function AddStoryDialog({ trigger, showLabel }: AddStoryDialogProps) {
             </div>
           </DialogHeader>
         </div>
-
-        {/* BODY */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {dialogBody}
         </div>

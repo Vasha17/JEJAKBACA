@@ -6,7 +6,7 @@ import {
   Lock, LayoutGrid, AlignJustify, ChevronRight, Star,
   X, Globe, Eye, Info, Loader2, Bell,
 } from "lucide-react";
-import { StoryStatus, getGlobalTags } from "@/lib/types";
+import { StoryStatus, getGlobalTags, canonicalTags, tagKey } from "@/lib/types";
 import { Dialog, DialogContent } from "@/component/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Navbar, Filters, EMPTY_FILTERS, FilterPanel } from "@/component/Navbar";
@@ -206,13 +206,13 @@ function TimelineView({
                 </div>
 
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1 text-[11px] text-foreground/70">                    
+                  <div className="flex items-center gap-1 text-[11px] text-foreground/70">                     
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: STATUS_COLORS[story.status] }} />
                     <span className="text-[11px] font-semibold text-primary"><span className="sm:hidden">Ch.</span><span className="hidden sm:inline">Chapter</span> {story.currentChapter}</span>
                       {hasUnreadSource && <Bell className="w-3 h-3 text-emerald-400 fill-emerald-500/20 animate-pulse" />}
                     <span className="text-[11px]">· {timeAgo}</span>
                   </div>
-                  <div className="flex items-center gap-3">                   
+                  <div className="flex items-center gap-3">                    
                     <div className="flex items-center gap-1 bg-amber-400/10 border border-amber-400/20 rounded-full px-1.5 py-0.5">
                       <Star size={11} className="fill-amber-400 text-amber-400" />
                       <span className="text-[11px] font-bold text-amber-400">{story.rating || "—"}</span>
@@ -417,11 +417,13 @@ function Library() {
   }, [showVaultHint]);
 
   /* ---- Tag filter sync with URL ---- */
+  // FIX: canonicalize tags dari URL biar konsisten dengan filter key
   useEffect(() => {
     const tagsParam = searchParams.get("tags");
     if (tagsParam) {
-      const tags = tagsParam.split(",").map(t => t.trim()).filter(Boolean);
-      if (tags.length > 0) {
+      const rawTags = tagsParam.split(",").map(t => t.trim()).filter(Boolean);
+      if (rawTags.length > 0) {
+        const tags = canonicalTags(rawTags);
         setAdvFilters(prev => ({
           ...prev,
           tags: Object.fromEntries(tags.map(tag => [tag, "include" as const])),
@@ -457,12 +459,14 @@ function Library() {
   }, [stories, vaultUnlocked, hiddenStoriesArray, hiddenListIds]);
 
   /* ---- Tags for filter panel ---- */
+  // FIX: canonical + unique Title Case dari semua sumber
   const globalTags = getGlobalTags();
   const allTags = useMemo(() => {
-    const tags = new Set<string>();
-    stories.forEach(s => s.tags?.forEach((t: string) => tags.add(t)));
-    globalTags.forEach((t: string) => tags.add(t));
-    return Array.from(tags).sort();
+    const pool = [
+      ...stories.flatMap(s => s.tags || []),
+      ...globalTags,
+    ];
+    return canonicalTags(pool);
   }, [stories, globalTags]);
 
   /* ---- Stats for Navbar ---- */
@@ -677,7 +681,7 @@ function Library() {
         {/* Grid */}
         {!loading && filtered.length > 0 && viewMode === "grid" && (
           <GridView
-            displayedItems={displayedItems}search={search} vaultUnlocked={vaultUnlocked}
+            displayedItems={displayedItems} search={search} vaultUnlocked={vaultUnlocked}
             bulkMode={bulkMode} selectedIds={selectedIds}
             setSelectedIds={setSelectedIds} setQuickView={setQuickView}
           />
