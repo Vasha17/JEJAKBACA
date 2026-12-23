@@ -282,7 +282,7 @@ export function RichTextEditor({
   const handleInsertLink = () => {
     const url = linkUrl.trim();
     if (!url) return;
-    editor.chain().focus().setLink({ href: url }).run();
+    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
     setLinkUrl("");
     setShowLinkInput(false);
   };
@@ -382,11 +382,8 @@ export function RichTextEditor({
           <TB
             active={editor.isActive("link") || showLinkInput}
             onClick={() => {
-              if (editor.isActive("link")) {
-                editor.chain().focus().unsetLink().run();
-              } else {
-                setShowLinkInput((v) => !v);
-              }
+              setLinkUrl(editor.getAttributes("link").href || "");
+              setShowLinkInput((v) => !v);
             }}
             title="Insert Link"
           >
@@ -441,6 +438,16 @@ export function RichTextEditor({
             </button>
           </div>
         )}
+
+      {!showLinkInput && editor.isActive("link") && (
+        <div className="flex items-center gap-3 px-3 py-1.5 border-b border-border text-xs">
+          <a href={editor.getAttributes("link").href} target="_blank" rel="noopener noreferrer" className="flex-1 truncate text-primary underline">
+            {editor.getAttributes("link").href}
+          </a>
+          <button type="button" onClick={() => { setLinkUrl(editor.getAttributes("link").href); setShowLinkInput(true); }}>Edit</button>
+          <button type="button" className="text-destructive" onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}>Hapus</button>
+        </div>
+      )}
 
         {/* ── Editor area ── */}
         <EditorContent editor={editor} className="flex-1" />

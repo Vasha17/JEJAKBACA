@@ -592,13 +592,12 @@ export function HeroSection({
                   <>
                     {titles.length > 0 ? (
                       <div className="mt-0.5 mb-1 cursor-pointer" onClick={() => setAltTitleDialogOpen(true)}>
-                        <div className="hidden sm:flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <div className="flex items-center gap-x-2 gap-y-1 min-w-0 sm:flex-wrap">
                           {titles.slice(0, 2).map((title: string, i: number) => (
-                            <span key={i} className="text-sm leading-tight text-foreground/60">• {title}</span>
+                            <span key={i} className={`min-w-0 truncate text-[12px] sm:text-sm leading-tight text-foreground/60 ${i === 1 ? "hidden sm:block" : ""}`}>• {title}</span>
                           ))}
-                          {titles.length > 2 && (
-                            <span className="text-sm leading-tight text-primary/70 hover:text-primary transition-colors">+{titles.length - 2} more titles</span>
-                          )}
+                          {titles.length > 1 && <span className="sm:hidden shrink-0 text-[12px] text-primary/70">+{titles.length - 1} titles</span>}
+                          {titles.length > 2 && <span className="hidden sm:inline text-sm text-primary/70">+{titles.length - 2} more titles</span>}
                         </div>
                       </div>
                     ) : (
@@ -786,7 +785,7 @@ export function HeroSection({
               { icon: <CheckCircle2 size={20} className="mb-2" style={{ color: dotColor }} />, label: "Status", sub: currentStatus?.label || "Set", action: () => setStatusDialog(true) },
               { icon: <Bookmark size={20} className={`mb-2 ${story.bookmarks.length > 0 ? "fill-primary text-primary" : "text-primary"}`} />, label: "Bookmark", sub: `${story.bookmarks.length} saved`, action: () => setBookmarkDialog(true) },
               { icon: <FileText size={20} className="text-blue-500 mb-2" />, label: "Notes", sub: `${story.notes?.length || 0} notes`, action: () => setNotesDialog(true) },
-              { icon: <List size={20} className="text-purple-500 mb-2" />, label: "Lists", sub: `${story.lists.length} lists`, action: handleOpenListsDialog },
+              { icon: <List size={20} className="text-purple-500 mb-2" />, label: "Lists", sub: `${story.lists.filter((l: string) => l !== "Uncategorized").length} lists`, action: handleOpenListsDialog },
             ].map(btn => (
               <button key={btn.label} onClick={btn.action} className="flex flex-col items-center p-2.5 rounded-xl bg-card border border-border hover:bg-muted active:scale-95 transition-all shadow-sm">
                 {btn.icon}
@@ -878,11 +877,11 @@ export function HeroSection({
                   onClick={(e) => { 
                     e.stopPropagation(); 
                     setMoreDialog(false); 
-                    updateStory(story.id, { hidden: !story.hidden, lists: story.hidden ? [] : ["Uncategorized"] }); 
+                    updateStory(story.id, { hidden: !story.hidden, lists: [] }); 
                   }} 
                   className="flex items-center gap-3 px-4 py-3 hover:bg-secondary transition-colors w-full active:scale-[0.98]"
                 >
-                  <div className="p-1.5 rounded-lg bg-secondary/50">{story.hidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</div>
+                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary">{story.hidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</div>
                   <div className="flex-1 text-left"><p className="text-sm font-medium">{story.hidden ? "Show in Library" : "Hide from Library"}</p><p className="text-[10px] text-muted-foreground">{story.hidden ? "Restore to library" : "Move to Hidden Vault"}</p></div>
                 </button>
                 
@@ -931,7 +930,7 @@ export function HeroSection({
           <button onClick={handleOpenListsDialog} className="flex flex-col items-center justify-center py-3 rounded-2xl bg-card border border-border hover:bg-muted transition-all">
             <List size={18} className="text-purple-500 mb-1" />
             <span className="text-[11px] font-medium">Lists</span>
-            <span className="text-[9px] text-muted-foreground">{story.lists.length} lists</span>
+            <span className="text-[9px] text-muted-foreground">{story.lists.filter((l: string) => l !== "Uncategorized").length} lists</span>
           </button>
         </div>
         <div className="flex items-center gap-2 mt-5 justify-end pr-3">
@@ -969,8 +968,8 @@ export function HeroSection({
                   <div className="p-1.5 rounded-lg bg-secondary/50"><GitBranch className="w-4 h-4" /></div>
                   <div className="flex-1 text-left"><p className="text-sm font-medium">Related Stories</p><p className="text-[10px] text-muted-foreground">Prequel, sequel, spin-off</p></div>
                 </button>
-                <button onClick={() => { setMoreDialog(false); updateStory(story.id, { hidden: !story.hidden, lists: story.hidden ? [] : ["Uncategorized"] }); }} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary transition-colors w-full">
-                  <div className="p-1.5 rounded-lg bg-secondary/50">{story.hidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</div>
+                <button onClick={() => { setMoreDialog(false); updateStory(story.id, { hidden: !story.hidden, lists: [] }); }} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary transition-colors w-full">
+                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary">{story.hidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}</div>
                   <div className="flex-1 text-left"><p className="text-sm font-medium">{story.hidden ? "Show in Library" : "Hide from Library"}</p><p className="text-[10px] text-muted-foreground">{story.hidden ? "Restore to library" : "Move to Hidden Vault"}</p></div>
                 </button>
                 <button onClick={() => { setMoreDialog(false); setDeleteStoryDialog(true); }} className="flex items-center gap-3 px-4 py-3 hover:bg-destructive/10 transition-colors w-full">

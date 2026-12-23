@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { Story, createId, createStory, saveGlobalTag, canonicalTag, tagKey } from "./types";
 import { dexieAPI } from "./DexieDB";
+import { syncLists } from "./listSync";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -91,6 +92,7 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
           // 3. Sync (push lokal → cloud, lalu pull cloud → lokal)
           const { syncAPI } = await import("./SupabaseSync");
           await syncAPI.sync(userId);
+          await syncLists();
 
           // 4. Reload stories dari Dexie setelah sync
           const [all, unsynced] = await Promise.all([
@@ -134,8 +136,9 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
         const { data } = await supabase.auth.getUser();
         if (!data.user?.id) return;
 
+        await syncLists();
         const unsynced = await dexieAPI.getUnsynced();
-        if (unsynced.length === 0) return; 
+        if (unsynced.length === 0) return;
                 
         await dexieAPI.sync(data.user.id);
         

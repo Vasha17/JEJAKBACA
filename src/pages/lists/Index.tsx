@@ -10,6 +10,7 @@ import { ReadingList } from "@/lib/types";
 import { ListCard } from "@/component/ListCard";
 import { Navbar } from "@/component/Navbar";
 import { NewListDialog } from "@/component/NewListDialog";
+import { syncLists } from "@/lib/listSync";
 
 // ── Toast ──────────────────────────────────────────────────────────────────
 let _toastEmitter: ((item: any) => void) | null = null;
@@ -99,45 +100,22 @@ function NewListCard({ onClick }: { onClick: () => void }) {
 }
 
 // ── Supabase helpers ───────────────────────────────────────────────────────
-async function fetchListsFromSupabase(userId: string): Promise<ReadingList[]> {
-  const { supabase } = await import("@/integrations/supabase/client");
-  const { data, error } = await supabase
-    .from("lists")
-    .select("*")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: true });
-  if (error) { console.error("Failed to fetch lists:", error); return []; }
-  return (data || []).map((row: any) => ({
-    id: row.id,
-    name: row.name,
-    description: row.description || "",
-    status: row.status || "Custom",
-    color: row.color || "#3b82f6",
-    stories: [],
-    count: 0,
-    storyIds: [],
-    visibility: "private" as const,
-    userId: row.user_id,
-    updatedAt: row.updated_at,
-    createdAt: row.created_at,
-  }));
-}
-
 async function upsertListToSupabase(userId: string, list: ReadingList) {
   const { supabase } = await import("@/integrations/supabase/client");
-  const { error, data } = await supabase.from("lists").upsert(
+  const { error } = await (supabase as any).from("lists").upsert(
     {
       id: list.id,
       user_id: userId,
       name: list.name,
       color: list.color,
+      is_hidden: !!list.isHidden,
       status: list.status,
       description: list.description || "",
       updated_at: new Date().toISOString(),
     },
     { onConflict: "id" }
   );
-  console.log("Upsert result:", { error, data, userId });
+  if (error) console.error("Failed to save list:", error);
 }
 
 async function deleteListFromSupabase(listId: string) {
@@ -161,33 +139,10 @@ const ListsIndex = () => {
   const [searchList, setSearchList] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<ReadingList | null>(null);
 
-  // ── Pull lists dari Supabase saat login ──
+  // ── Sync lists saat login ──
   useEffect(() => {
     if (isGuest || !user) return;
-    (async () => {
-      const remoteLists = await fetchListsFromSupabase(user.id);
-      if (remoteLists.length > 0) {
-        // Merge: remote wins, tapi jaga list lokal yang belum tersync
-        const localLists: ReadingList[] = JSON.parse(localStorage.getItem("my_reading_lists") || "[]");
-        const remoteIds = new Set(remoteLists.map((l) => l.id));
-        const localOnly = localLists.filter((l) => !remoteIds.has(l.id));
-
-        // Upload list lokal yang belum ada di remote
-        for (const l of localOnly) {
-          await upsertListToSupabase(user.id, l);
-        }
-
-        const merged = [...remoteLists, ...localOnly];
-        setLists(merged);
-        localStorage.setItem("my_reading_lists", JSON.stringify(merged));
-      } else {
-        // Belum ada di remote — upload semua list lokal
-        const localLists: ReadingList[] = JSON.parse(localStorage.getItem("my_reading_lists") || "[]");
-        for (const l of localLists) {
-          await upsertListToSupabase(user.id, l);
-        }
-      }
-    })();
+    syncLists().then(() => setLists(JSON.parse(localStorage.getItem("my_reading_lists") || "[]")));
   }, [user]);
 
   const handleUpdateLists = (newLists: ReadingList[]) => {
@@ -196,44 +151,37 @@ const ListsIndex = () => {
   };
 
   const handleCreate = async (name: string, color: string, _visibility: string, isHidden?: boolean) => {
-  const newList: ReadingList = {
-    id: Date.now().toString(),
-    name,
-    description: "",
-    status: "Custom",
-    stories: [],
-    count: 0,
-    storyIds: [],
-    visibility: "private" as const,
-    userId: "",
-    color,
-    isHidden: isHidden ?? false,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-  handleUpdateLists([...lists, newList]);
-  showToast("List created", name);
+    const newList: ReadingList = {
+      id: Date.now().toString(),
+      name,
+      description: "",
+      status: "Custom",
+      stories: [],
+      count: 0,
+      storyIds: [],
+      visibility: "private" as const,
+      userId: "",
+      color,
+      isHidden: isHidden ?? false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    handleUpdateLists([...lists, newList]);
+    showToast("List created", name);
 
-  try {
-    const { supabase } = await import("@/integrations/supabase/client");
-    
-    // Tunggu session ready dulu
-    const { data: sessionData } = await supabase.auth.getSession();
-    const currentUser = sessionData?.session?.user;
-    const skipLogin = localStorage.getItem("jejakbaca_skip_login") === "true";
-    
-    console.log("Session user:", currentUser?.id);
-    
-    if (currentUser && !skipLogin) {
-      await upsertListToSupabase(currentUser.id, newList);
-      console.log("✅ List synced:", newList.name);
-    } else {
-      console.log("No session — list saved locally only");
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data: sessionData } = await supabase.auth.getSession();
+      const currentUser = sessionData?.session?.user;
+      const skipLogin = localStorage.getItem("jejakbaca_skip_login") === "true";
+
+      if (currentUser && !skipLogin) {
+        await upsertListToSupabase(currentUser.id, newList);
+      }
+    } catch (e) {
+      console.error("Failed to sync new list:", e);
     }
-  } catch (e) {
-    console.error("Failed to sync new list:", e);
-  }
-};
+  };
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
@@ -257,11 +205,13 @@ const ListsIndex = () => {
     });
   }, [lists, stories]);
 
- const filteredLists = listsWithRealStories
-  .filter((l) => !l.isHidden)
-  .filter((l) =>
-    l.name.toLowerCase().includes(searchList.toLowerCase())
-  );
+  const visibleCount = lists.filter((l) => !l.isHidden).length;
+
+  const filteredLists = listsWithRealStories
+    .filter((l) => !l.isHidden)
+    .filter((l) =>
+      l.name.toLowerCase().includes(searchList.toLowerCase())
+    );
 
   const currentThemeColor = (mode === "dark" ? currentTheme?.dark?.primary : currentTheme?.light?.primary) || "#3b82f6";
 
@@ -272,7 +222,7 @@ const ListsIndex = () => {
         listSearch={searchList}
         onListSearchChange={setSearchList}
         onNewList={(name, color, visibility) => handleCreate(name, color, visibility || "private")}
-        storiesCount={lists.length}
+        storiesCount={visibleCount}
         totalChapters={0}
         completedCount={0}
         avgRating={0}
@@ -285,12 +235,12 @@ const ListsIndex = () => {
             <p className="text-xs text-muted-foreground">Manage your reading groups</p>
           </div>
           <span className="text-xs text-muted-foreground">
-            {lists.length} list{lists.length !== 1 ? "s" : ""}
+            {visibleCount} list{visibleCount !== 1 ? "s" : ""}
           </span>
         </div>
 
         {filteredLists.length === 0 && searchList === "" ? (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <NewListCard onClick={() => setDialogOpen(true)} />
           </div>
         ) : filteredLists.length === 0 ? (
@@ -300,7 +250,7 @@ const ListsIndex = () => {
             <button onClick={() => setSearchList("")} className="mt-2 text-primary text-sm hover:underline font-medium">Clear search</button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredLists.map((list, index) => (
               <Link
                 key={list.id}

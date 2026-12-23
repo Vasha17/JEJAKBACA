@@ -479,11 +479,11 @@ export default function ListDetail() {
           </div>
           <div className="flex items-center gap-2 ml-auto">
             <div className="flex items-center bg-secondary rounded-xl p-0.5 border border-border">
-              <button onClick={() => { setViewMode("list"); localStorage.setItem("listview", "list"); }} className={`p-1.5 rounded-lg transition-all duration-200 ${viewMode === "list" ? "bg-primary/20 text-primary border border-primary/50 shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-                <AlignJustify size={15} />
-              </button>
               <button onClick={() => { setViewMode("grid"); localStorage.setItem("listview", "grid"); }} className={`p-1.5 rounded-lg transition-all duration-200 ${viewMode === "grid" ? "bg-primary/20 text-primary border border-primary/50 shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
                 <LayoutGrid size={15} />
+              </button>
+              <button onClick={() => { setViewMode("list"); localStorage.setItem("listview", "list"); }} className={`p-1.5 rounded-lg transition-all duration-200 ${viewMode === "list" ? "bg-primary/20 text-primary border border-primary/50 shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+                <AlignJustify size={15} />
               </button>
             </div>
             <button onClick={() => { setBulkMode(!bulkMode); setSelectedIds(new Set()); }} className={`p-2 rounded-md border transition-all ${bulkMode ? "bg-primary text-primary-foreground border-primary" : "bg-secondary text-muted-foreground border-border hover:border-primary/40"}`}>

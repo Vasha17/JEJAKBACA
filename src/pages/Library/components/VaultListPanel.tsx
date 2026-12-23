@@ -5,6 +5,7 @@ import { ReadingList } from "@/lib/types";
 import { ListCard } from "@/component/ListCard";
 import { NewListDialog } from "@/component/NewListDialog";
 import { VaultListsMap } from "../hooks/useHiddenStories";
+import { syncLists } from "@/lib/listSync";
 
 interface VaultListPanelProps {
   open: boolean;
@@ -40,6 +41,7 @@ export function VaultListPanel({ open, onClose, listsMap, onCreated }: VaultList
     };
     localStorage.setItem("my_reading_lists", JSON.stringify([...savedLists, newList]));
     onCreated();
+    syncLists().then(onCreated);
   };
 
   return (
@@ -57,18 +59,7 @@ export function VaultListPanel({ open, onClose, listsMap, onCreated }: VaultList
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 grid grid-cols-2 md:grid-cols-1 gap-3 md:gap-0.5">
-            <button
-              onClick={() => setNewListDialogOpen(true)}
-              className="col-span-2 md:col-span-1 py-2 md:py-2.5 rounded-xl border-2 border-dashed border-border bg-secondary/20 hover:border-primary/50 hover:bg-primary/5 transition-all flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground group"
-            >
-              <div className="w-5 h-5 rounded-full border border-current flex items-center justify-center group-hover:border-primary">
-                <Plus size={12} className="text-current" />
-              </div>
-              <span className="text-xs font-bold">Create Vault List</span>
-              </button>
-
-            <div className="col-span-2 md:col-span-1 relative">
+           <div className="col-span-2 md:col-span-1 relative mt-2">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={search}
@@ -77,6 +68,17 @@ export function VaultListPanel({ open, onClose, listsMap, onCreated }: VaultList
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-secondary/30 border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
+            
+          <div className="flex-1 overflow-y-auto p-4 grid grid-cols-2 md:grid-cols-1 content-start gap-3">
+            <button
+              onClick={() => setNewListDialogOpen(true)}
+              className="col-span-2 md:col-span-1 h-44 rounded-xl border-2 border-dashed border-border bg-secondary/20 hover:border-primary/50 hover:bg-primary/5 transition-all flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground group"
+            >
+              <div className="w-5 h-5 rounded-full border border-current flex items-center justify-center group-hover:border-primary">
+                <Plus size={12} className="text-current" />
+              </div>
+              <span className="text-xs font-bold">Create Vault List</span>
+              </button>    
 
             {filteredEntries.map(([listId, data]) => (
               <Link
@@ -98,6 +100,7 @@ export function VaultListPanel({ open, onClose, listsMap, onCreated }: VaultList
               </Link>
             ))}
 
+        
             {Object.keys(listsMap).length === 0 && (
               <p className="col-span-2 md:col-span-1 text-xs text-muted-foreground text-center py-8">
                 Vault is empty. Create a hidden list to get started.

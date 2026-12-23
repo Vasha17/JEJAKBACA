@@ -36,6 +36,7 @@ export function NewListDialog({ open, onClose, onCreate, existingCount }: NewLis
   const [palette, setPalette] = useState<PaletteName>("colorful");
   const [manualColor, setManualColor] = useState(PALETTES.colorful[0]);
   const [isHidden] = useState(false);
+  const [hex, setHex] = useState<string | null>(null);
 
   const autoColor = PALETTES[palette][existingCount % PALETTES[palette].length];
   const finalColor = colorMode === "auto" ? autoColor : manualColor;
@@ -119,7 +120,18 @@ export function NewListDialog({ open, onClose, onCreate, existingCount }: NewLis
         </div>
 
         <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-border bg-secondary/50">
-          <div className="w-5 h-5 rounded-full shadow-md shrink-0 ring-1 ring-white/20" style={{ backgroundColor: finalColor }} />
+          <input type="color" value={finalColor}
+            onChange={(e) => { setColorMode("manual"); setManualColor(e.target.value); }}
+            className="w-7 h-7 shrink-0 bg-transparent cursor-pointer" />
+          <input value={hex ?? finalColor} maxLength={7} placeholder="#ffffff"
+            onChange={(e) => {
+              const v = e.target.value;
+              setHex(v);
+              const full = v.startsWith("#") ? v : `#${v}`;
+              if (/^#[0-9a-f]{6}$/i.test(full)) { setColorMode("manual"); setManualColor(full); }
+            }}
+            onBlur={() => setHex(null)}
+            className="w-20 bg-secondary border border-border rounded-lg px-2 py-1 text-xs text-foreground" />
           <div className="flex-1 min-w-0">
             <p className="text-[10px] text-muted-foreground">
               {colorMode === "auto" ? `Auto · ${palette} palette` : "Manually picked"}
